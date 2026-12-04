@@ -223,36 +223,53 @@ let imp=[],impSrc="",impMsg="",draft=null;
 function parseNut(txt){txt=String(txt||"");const g=re=>{const m=txt.match(re);return m?Math.round(parseFloat(m[1])):null};
   const n={cal:g(/calories?\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*k?cal(?:ories)?\b/i),p:g(/protein\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*protein/i),c:g(/carb(?:ohydrate)?s?\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*carb/i),f:g(/\bfat\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*fat/i),fi:g(/fib(?:er|re)\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*fib/i)};
   return Object.values(n).some(x=>x!=null)?n:null}
-const H_ING=/^(ingredients?|what you(?:'|’)ll need|you(?:'|’)ll need)\s*:?\s*$/i,H_STEP=/^(instructions|directions|method|steps|preparation|how to make it)\s*:?\s*$/i,MET=/^(serves|servings|yield|makes|prep|cook|total|hands-on|time)\b/i,NUTL=/^(nutrition|calories|protein|carbs?|fat|fib(er|re)|macros)\b/i;
+const H_ING=/^(ingredients?|what you(?:'|’)ll need|you(?:'|’)ll need|shopping list)\b[^.!?]{0,40}?\s*:?\s*$/i,H_STEP=/^(instructions?|directions?|method|steps|preparation|how to make( it)?|to make it)\b[^.!?]{0,40}?\s*:?\s*$/i,MET=/^(serves|servings|yield|makes|prep|cook|total|hands-on|time)\b/i,NUTL=/^(nutrition|calories|protein|carbs?|fat|fib(er|re)|macros)\b/i;
 const strip=l=>l.replace(/ /g," ").replace(/^[^\p{L}\p{N}½¼¾⅓⅔(]+/u,"").trim();
+const isMeta=l=>MET.test(l)||NUTL.test(l);
+const looksStep=l=>/^(step\s*)?\d+[.):]\s/i.test(l)||(l.length>70&&!/^[\d½¼¾⅓⅔]/.test(l));
+function prepLines(raw){const out=[];raw.forEach(x=>{const o=typeof x==="string"?{t:x,h:0}:x;String(o.t).split(/\n/).forEach((s,n)=>{const t=strip(s);if(!t)return;const m=t.match(/^(ingredients?|instructions?|directions?|method|steps|preparation)\s*:\s*(\S.*)$/i);if(m){out.push({t:cap(m[1].toLowerCase()),h:0});out.push({t:m[2],h:0})}else out.push({t,h:n?0:(o.h||0)})})});return out}
 function textToRecipes(raw){
-  const lines=raw.flatMap(l=>{const m=strip(l).match(/^(ingredients?|instructions|directions|method|steps)\s*:\s*(.+)$/i);return m?[m[1],m[2]]:[strip(l)]}).filter(Boolean),ii=lines.map((l,i)=>H_ING.test(l)?i:-1).filter(i=>i>=0),out=[];
+  const L=prepLines(raw),lines=L.map(x=>x.t),ii=lines.map((l,i)=>H_ING.test(l)?i:-1).filter(i=>i>=0),out=[];
+  const ti=ii.map((at,k)=>{const lo=k?ii[k-1]+1:0;
+    for(let j=at-1;j>=lo&&j>=at-8;j--)if(L[j].h&&!isMeta(lines[j])&&!H_STEP.test(lines[j])&&lines[j].length<=120)return j;
+    let j=at-1;while(j>=lo&&isMeta(lines[j]))j--;let d=j;while(d>=lo&&d>at-6&&lines[d].length>80)d--;
+    return d>=lo&&lines[d].length<=80?d:j>=lo?j:-1});
   ii.forEach((at,k)=>{
-    let t=at-1;const meta=[];while(t>=0&&(MET.test(lines[t])||NUTL.test(lines[t]))){meta.unshift(lines[t]);t--}
+    const t=ti[k],lvl=t>=0?L[t].h:0;
     const title=(t>=0?lines[t]:"Untitled recipe").replace(/^(day|recipe)\s*\d*\s*[:\-–]\s*/i,"").slice(0,120);
-    let end=lines.length;if(k<ii.length-1){end=ii[k+1]-1;while(end>at&&(MET.test(lines[end])||NUTL.test(lines[end])))end--}
-    const block=lines.slice(at+1,end),si=block.findIndex(l=>H_STEP.test(l));
-    let ing=si>=0?block.slice(0,si):block,steps=si>=0?block.slice(si+1):[];
-    if(k===ii.length-1){const cut=steps.findIndex(l=>l.split(/\s+/).length<=6&&!/[.!)]$/.test(l));if(cut>=0)steps=steps.slice(0,cut)}
+    const meta=lines.slice(t+1,at).filter(isMeta);
+    let end=lines.length;if(k<ii.length-1){end=ti[k+1]>at?ti[k+1]:ii[k+1];while(end>at+1&&isMeta(lines[end-1])&&ti[k+1]<=at)end--}
+    if(lvl&&lvl<7)for(let j=at+1;j<end;j++)if(L[j].h&&L[j].h<=lvl&&!H_STEP.test(lines[j])){end=j;break}
+    const block=lines.slice(at+1,end);let si=block.findIndex(l=>H_STEP.test(l)),ing,steps;
+    if(si>=0){ing=block.slice(0,si);steps=block.slice(si+1)}else{const fs=block.findIndex(looksStep);ing=fs>=0?block.slice(0,fs):block;steps=fs>=0?block.slice(fs):[]}
     const nl=[...meta,...block].filter(l=>NUTL.test(l));
-    out.push({n:title,meta:meta.filter(l=>!NUTL.test(l)).join(" | "),ing:ing.filter(l=>!NUTL.test(l)),steps:mergeWrap(steps.filter(l=>!NUTL.test(l)).map(l=>l.replace(/^(step\s*)?\d+[.):]\s*/i,""))),nut:parseNut(nl.join(" "))});
+    out.push({n:title,meta:meta.filter(l=>!NUTL.test(l)).join(" | "),ing:ing.filter(l=>!NUTL.test(l)),steps:steps.filter(l=>!NUTL.test(l)).map(l=>l.replace(/^(step\s*)?\d+[.):]\s*/i,"")),nut:parseNut(nl.join(" "))});
   });
   return out;
 }
 const normName=s=>s.toLowerCase().replace(/^(day|recipe)\s*\d*\s*[:\-–]\s*/i,"").replace(/[^a-z0-9]+/g," ").trim();
 async function readDocx(file){
+  if(/\.doc$/i.test(file.name))throw new Error("This is an older .doc file. Open it in Word or Pages, save it as a .docx file, then try again.");
   await loadJS(MAMMOTH);
   const res=await mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});
   const doc=new DOMParser().parseFromString(res.value,"text/html");
+  doc.querySelectorAll("br").forEach(b=>b.replaceWith("\n"));
   const tabNut={};
-  doc.querySelectorAll("table").forEach(tb=>{const rows=[...tb.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()));if(rows.length<2)return;const h=rows[0];
-    const ni=h.findIndex(x=>/meal|recipe|name|dish/i.test(x)),col=re=>h.findIndex(x=>re.test(x));if(ni<0)return;
+  doc.querySelectorAll("table").forEach(tb=>{const rows=[...tb.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()));const h=rows[0]||[];
+    const ni=h.findIndex(x=>/meal|recipe|name|dish/i.test(x)),col=re=>h.findIndex(x=>re.test(x));
     const cols={cal:col(/calor/i),p:col(/protein/i),c:col(/carb/i),f:col(/^fat|\bfat\b/i),fi:col(/fib/i)};
-    rows.slice(1).forEach(r=>{const n={};let any=false;for(const[k,ci]of Object.entries(cols)){const m=ci>=0&&(r[ci]||"").match(/(\d+(?:\.\d+)?)/);n[k]=m?Math.round(+m[1]):null;if(m)any=true}if(any)tabNut[normName(r[ni]||"")]=n})});
-  doc.querySelectorAll("table").forEach(t=>t.remove());
-  const lines=[...doc.body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li")].map(e=>e.textContent);
+    if(rows.length>=2&&ni>=0&&Object.values(cols).some(c=>c>=0)){
+      rows.slice(1).forEach(r=>{const n={};let any=false;for(const[k,ci]of Object.entries(cols)){const m=ci>=0&&(r[ci]||"").match(/(\d+(?:\.\d+)?)/);n[k]=m?Math.round(+m[1]):null;if(m)any=true}if(any)tabNut[normName(r[ni]||"")]=n});
+      tb.remove();return}
+    tb.replaceWith(...rows.map(r=>{const p=doc.createElement("p");p.textContent=r.filter(Boolean).join(" ");return p}))});
+  const lines=[];
+  doc.body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li").forEach(e=>{
+    if(e.tagName==="P"&&e.closest("li"))return;
+    const t=e.tagName==="LI"?[...e.childNodes].filter(n=>!/^(UL|OL)$/.test(n.nodeName)).map(n=>n.textContent).join(""):e.textContent;
+    const bold=e.tagName==="P"&&t.trim()&&[...e.querySelectorAll("strong,b")].map(s=>s.textContent).join("").trim()===t.trim();
+    lines.push({t,h:/^H\d$/.test(e.tagName)?+e.tagName[1]:bold?7:0})});
   let rs=textToRecipes(lines);
-  if(!rs.length){const one=pasteToRecipe(lines.join("\n"));if(one.ing.length||one.steps.length)rs=[one]}
+  if(!rs.length){const L=prepLines(lines);if(L.length){const r=pasteToRecipe(L.map(x=>x.t).join("\n"));const hd=L.find(x=>x.h);if(hd)r.n=hd.t.slice(0,120);if(r.ing.length||r.steps.length)rs=[r]}}
   rs.forEach(r=>{const tn=tabNut[normName(r.n)];if(!tn)return;r.nut=r.nut||{cal:null,p:null,c:null,f:null,fi:null};let used=false;for(const k in tn)if(r.nut[k]==null&&tn[k]!=null){r.nut[k]=tn[k];used=true}if(used)r.nut.src="Some values from the table in your document"});
   return rs;
 }
@@ -279,7 +296,7 @@ function pasteToRecipe(txt){
   return{n:title||"Pasted recipe",meta:"",ing,steps,nut};
 }
 async function handleFile(input){if(input.id==="f-photo"){const f=input.files&&input.files[0];input.value="";if(f)readPhoto(f);return}const f=input.files&&input.files[0];if(!f)return;impMsg="Reading "+f.name+"…";imp=[];location.hash="import";render(true);
-  try{imp=/\.docx$/i.test(f.name)?await readDocx(f):await readPaprika(f);impSrc=f.name;const have=new Set(R.map(r=>normName(r.n)));imp.forEach(r=>{r.dup=have.has(normName(r.n));r.pick=!r.dup;if(!r.cats||!r.cats.length){const g=guessCat(r.n+" "+(r.meta||""));r.cats=g?[g]:[]}});impMsg=imp.length?"":"No recipes found in "+f.name+". Try opening the document, copying one recipe, and using Paste text instead."}
+  try{imp=/\.docx?$/i.test(f.name)?await readDocx(f):await readPaprika(f);impSrc=f.name;const have=new Set(R.map(r=>normName(r.n)));imp.forEach(r=>{r.dup=have.has(normName(r.n));r.pick=!r.dup;if(!r.cats||!r.cats.length){const g=guessCat(r.n+" "+(r.meta||""));r.cats=g?[g]:[]}});impMsg=imp.length?"":"No recipes found in "+f.name+". Try opening the document, copying one recipe, and using Paste text instead."}
   catch(e){impMsg="Couldn't read "+f.name+". "+(e.message||"")}
   input.value="";render(true)}
 V.paste=()=>`<div class="top"><button class="back" data-go="recipes" aria-label="Back to recipes">‹</button><div><h2>Paste a recipe</h2><div class="sub">From an Instagram caption, a website or a message</div></div></div><form class="card" data-f="paste" style="display:grid;gap:10px"><div class="sub">On Instagram, tap ⋯ on the post, or press and hold the caption, then copy it. Paste it below, and check the result on the next screen before saving.</div><textarea id="pt" rows="12" placeholder="Paste the recipe text here" required></textarea><input id="pu" placeholder="Link to the post (optional)" style="font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><button class="btn">Read recipe</button></form>`;
@@ -402,7 +419,7 @@ V.meals=()=>{
 };
 V.recipes=()=>{const list=R.filter(r=>rCat==="all"||(rCat==="none"?!(r.cats||[]).length:(r.cats||[]).includes(rCat)));
   return head("Recipes",`${R.length} recipe${R.length===1?"":"s"}`)+
-  `<div class="card"><h3>Add recipes</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-newrec="1">Type it in</button><button class="btn alt" data-go="link">Blog link</button><label class="btn alt" style="display:inline-flex;align-items:center">Photo or camera<input type="file" id="f-photo" accept="image/*" hidden></label><label class="btn alt" style="display:inline-flex;align-items:center">Word document<input type="file" id="f-docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label><label class="btn alt" style="display:inline-flex;align-items:center">From Paprika<input type="file" id="f-pap" hidden></label><button class="btn alt" data-go="paste">Paste text or Instagram</button></div><div class="sub" id="soon" style="margin-top:8px">${esc(photoMsg)}</div><div class="sub" style="font-size:13px;margin-top:6px">Photo: take a picture of a cookbook page or a recipe card, or pick a screenshot from your photos. From Paprika: in Paprika, select recipes, tap Export, and save the file to Files.</div></div>`+
+  `<div class="card"><h3>Add recipes</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-newrec="1">Type it in</button><button class="btn alt" data-go="link">Blog link</button><label class="btn alt" style="display:inline-flex;align-items:center">Photo or camera<input type="file" id="f-photo" accept="image/*" hidden></label><label class="btn alt" style="display:inline-flex;align-items:center">Word document<input type="file" id="f-docx" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" hidden></label><label class="btn alt" style="display:inline-flex;align-items:center">From Paprika<input type="file" id="f-pap" hidden></label><button class="btn alt" data-go="paste">Paste text or Instagram</button></div><div class="sub" id="soon" style="margin-top:8px">${esc(photoMsg)}</div><div class="sub" style="font-size:13px;margin-top:6px">Photo: take a picture of a cookbook page or a recipe card, or pick a screenshot from your photos. From Paprika: in Paprika, select recipes, tap Export, and save the file to Files.</div></div>`+
   (R.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[["all","All"],...CATS,["none","No category"]].map(([k,l])=>`<button class="chip ${rCat===k?"on":""}" style="--c:var(--green)" data-rcf="${k}">${l}</button>`).join("")}</div><form class="add" onsubmit="return false" style="margin-bottom:12px"><input id="rsearch" placeholder="Search recipes" autocomplete="off"></form>`:"")+
   `<div class="grid2" id="rgrid">${list.length?list.map(r=>`<div class="card" data-rn="${esc(r.n.toLowerCase())}"><div class="lhead" style="align-items:flex-start"><a href="#recipe-${esc(r.id)}" style="text-decoration:none;color:inherit;flex:1"><h3>${esc(r.n)}</h3></a>${delBtn("rec|"+r.id,"Delete recipe","Delete? Tap again")}</div><a href="#recipe-${esc(r.id)}" style="text-decoration:none;color:inherit;display:block"><div class="sub">${esc((r.meta||"").split("|").slice(0,2).join(" ·"))}</div><div style="margin-top:4px">${catTags(r)}</div>${nutHTML(r)}</a></div>`).join(""):`<div class="card sub">${R.length?"No recipes in this category yet.":"No recipes yet. Add some above."}</div>`}</div>`};
 V.recipe=id=>{const r=R.find(x=>x.id===id);if(!r)return V.recipes();const slot=(r.cats||[]).find(c=>["breakfast","lunch","dinner"].includes(c))||((r.cats||[]).some(c=>["snack","appetizer","dessert"].includes(c))?"snack":"dinner");
