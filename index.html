@@ -123,6 +123,9 @@ const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const today=new Date();today.setHours(0,0,0,0);
 const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const S={people:[],events:[],tasks:[],lists:[],reminders:[],notes:[],gdone:{},settings:{},push:{},plan:{}};
+const BUILD="202612041726";
+async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const BUIL[D]="(\d+)"/);if(m&&m[1]!==BUILD&&!document.getElementById("upd")){const b=document.createElement("button");b.id="upd";b.textContent="A new version of Family Hub is ready. Tap to update.";b.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99;padding:14px;border:0;border-radius:14px;background:#1f6f4a;color:#fff;font:600 16px Inter,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)";b.onclick=()=>{const q=new URLSearchParams(location.search);if(typeof fam==="string"&&fam)q.set("family",fam);q.set("v",Date.now());location.replace(location.pathname+"?"+q+location.hash)};document.body.appendChild(b)}}catch(e){}}
+setTimeout(checkUpdate,3000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate()});
 const META=["people","events","tasks","lists","reminders","notes","gdone","settings","push"];
 const synced={},syncedPlan={};const ready={meta:false,plan:false,rec:false};let pendingRender=false;
 const showErr=e=>{console.error(e);const b=document.getElementById("syncerr");if(b){b.hidden=false;b.textContent="Couldn't save to the shared database. Check your connection; changes will retry when you're back online."}};
