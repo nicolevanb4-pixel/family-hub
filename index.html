@@ -122,8 +122,8 @@ const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const today=new Date();today.setHours(0,0,0,0);
 const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const S={people:[],events:[],tasks:[],lists:[],reminders:[],notes:[],gdone:{},settings:{},plan:{}};
-const META=["people","events","tasks","lists","reminders","notes","gdone","settings"];
+const S={people:[],events:[],tasks:[],lists:[],reminders:[],notes:[],gdone:{},settings:{},push:{},plan:{}};
+const META=["people","events","tasks","lists","reminders","notes","gdone","settings","push"];
 const synced={},syncedPlan={};const ready={meta:false,plan:false,rec:false};let pendingRender=false;
 const showErr=e=>{console.error(e);const b=document.getElementById("syncerr");if(b){b.hidden=false;b.textContent="Couldn't save to the shared database. Check your connection; changes will retry when you're back online."}};
 const LSK="familyHubCode",lsGet=()=>{try{return localStorage.getItem(LSK)}catch(e){return null}},lsSet=v=>{try{localStorage.setItem(LSK,v)}catch(e){}};
@@ -334,7 +334,8 @@ const tWho=t=>Array.isArray(t.who)?t.who:t.who?[t.who]:[];
 const taskChips=()=>`<div style="display:flex;gap:6px;flex-wrap:wrap">${S.people.map(p=>`<button type="button" class="chip ${taskPick.has(p.id)?"on":""}" style="--c:${p.color}" data-tp="${p.id}">${esc(p.name)}</button>`).join("")}</div>`;
 const editBar=`<button class="btn">Save</button><button type="button" class="btn alt" data-edit="">Cancel</button>`;
 /* web + photo readers */
-const PROX=[u=>window.HELPER_URL?window.HELPER_URL+(window.HELPER_URL.includes("?")?"&":"?")+"url="+encodeURIComponent(u):null,u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),u=>"https://corsproxy.io/?url="+encodeURIComponent(u),u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u)];
+const helperURL=()=>String(window.HELPER_URL||(S.settings||{}).helper||"").trim().replace(/\/+$/,"");
+const PROX=[u=>{const h=helperURL();return h?h+(h.includes("?")?"&":"/?")+"url="+encodeURIComponent(u):null},u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),u=>"https://corsproxy.io/?url="+encodeURIComponent(u),u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u)];
 async function fetchText(u){for(const p of PROX){const pu=p(u);if(!pu)continue;try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);const r=await fetch(pu,{signal:ctl.signal});clearTimeout(tm);if(r.ok){const t=await r.text();if(t&&t.length>100)return t}}catch(e){}}throw new Error("Couldn't reach that page.")}
 const dec=s=>{const e=document.createElement("textarea");e.innerHTML=String(s??"");return e.value.replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim()};
 const isoDur=s=>{const m=String(s||"").match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/);if(!m||!(m[1]||m[2]||m[3]))return"";const h=(+m[1]||0)*24+(+m[2]||0),mi=+m[3]||0;return(h?h+" hr ":"")+(mi?mi+" min":"")};
@@ -416,6 +417,35 @@ async function doRestore(b){bkMsg="Restoring…";render();try{META.forEach(k=>{i
 function switchTo(txt){const m=String(txt).match(/family=([0-9a-f]{20,})/i)||String(txt).trim().match(/^([0-9a-f]{20,})$/i);if(!m)return false;lsSet(m[1]);try{localStorage.setItem("familyHubPinned",m[1])}catch(e){}const u=new URL(location.href);u.searchParams.set("family",m[1]);u.hash="";location.replace(u.toString());return true}
 const hubBox=(msg)=>`<form class="add" data-f="switch"><input id="sw" placeholder="Paste your family link" required><button class="btn">Open my hub</button></form><div class="sub" id="swmsg">${esc(msg||"")}</div>`;
 
+let pushMsg="",pushBusy=false;
+const pGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},pSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const pushOK=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const u8=b=>{b=b.replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";const r=atob(b);return Uint8Array.from(r,c=>c.charCodeAt(0))};
+function pushCard(){const me=pGet("familyHubPush"),mine=me&&S.push&&S.push[me],h=helperURL(),n=Object.keys(S.push||{}).length;
+  let x=`<details class="card" ${mine&&!pushMsg?"":"open"}><summary style="cursor:pointer;font:600 18px Outfit,sans-serif">Phone notifications${mine?" · on for "+esc(mine.who==="all"?"everyone":P(mine.who).name):""}</summary>`;
+  if(!pushOK())return x+`<div class="sub" style="margin-top:8px">To get pop-ups on an iPhone, open Family Hub from its <b>Home Screen icon</b> (not Safari), then come back here. The iPhone needs iOS 16.4 or later.</div></details>`;
+  x+=`<form class="add" data-f="helper">${FL("Helper address",`<input id="hp-u" placeholder="https://family-hub-helper….workers.dev" value="${esc(h)}" autocomplete="off">`)}<button class="btn alt" style="align-self:flex-end">Save</button></form>`;
+  x+=`<div class="sub" style="margin-top:8px;font-size:13px">Family code for the helper: <input readonly value="${esc(fam)}" style="font:13px monospace;width:100%;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)" onclick="this.select()"> <button type="button" class="btn alt" style="min-height:34px;padding:4px 12px;margin-top:6px" data-push="copy">Copy code</button></div>`;
+  if(mine)x+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-push="test" ${h?"":"disabled"}>Send a test</button><button class="btn alt" data-push="off">Turn off on this phone</button></div>`;
+  else x+=`<form class="add" onsubmit="return false" style="margin-top:12px">${FL("This phone is for",`<select id="np-who"><option value="all">Everyone</option>${S.people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>`)}<button type="button" class="btn" style="align-self:flex-end" data-push="on" ${h?"":"disabled"}>Turn on notifications</button></form>${h?"":`<div class="sub" style="font-size:13px;margin-top:6px">Save the helper address first.</div>`}`;
+  return x+`<div class="sub" id="pushmsg" style="margin-top:8px">${esc(pushMsg)}</div><div class="sub" style="font-size:13px;margin-top:6px">${n} phone${n===1?"":"s"} signed up. Each phone gets the reminders, task reminders and calendar alerts for its person, within 5 minutes of the time.</div></details>`}
+function pmsg(t){pushMsg=t;const el=document.getElementById("pushmsg");if(el)el.textContent=t}
+async function pushAction(a){const h=helperURL();
+  if(a==="copy"){try{await navigator.clipboard.writeText(fam);pmsg("Family code copied.")}catch(e){pmsg("Couldn't copy. Tap the code, then copy it.")}return}
+  if(pushBusy)return;pushBusy=true;
+  try{
+    if(a==="on"){const who=(document.getElementById("np-who")||{}).value||"all";pmsg("Asking for permission…");
+      const perm=await Notification.requestPermission();if(perm!=="granted"){pmsg("Notifications are blocked. On iPhone: Settings, Notifications, Family Hub, turn on Allow Notifications. Then try again.");return}
+      const reg=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;
+      const r=await fetch(h+"/vapid");if(!r.ok)throw new Error("The helper didn't answer. Check the helper address.");const key=(await r.text()).trim();
+      let sub=await reg.pushManager.getSubscription();if(sub){try{await sub.unsubscribe()}catch(e){}}
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)});const j=sub.toJSON();
+      const id=pGet("familyHubPush")||newId("ph");pSet("familyHubPush",id);
+      S.push=Object.assign({},S.push,{[id]:{endpoint:j.endpoint,keys:j.keys,who,added:dk(today),device:/iPhone|iPad/.test(navigator.userAgent)?"iPhone":/Android/.test(navigator.userAgent)?"Android":"Computer"}});
+      S.settings=Object.assign({},S.settings,{tz:Intl.DateTimeFormat().resolvedOptions().timeZone});save();pushMsg="Notifications are on. Tap Send a test to check.";render();return}
+    if(a==="test"){pmsg("Sending…");await new Promise(r=>setTimeout(r,1500));const r=await fetch(h+"/test",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({family:fam,id:pGet("familyHubPush")})});const t=await r.text();pmsg(r.ok?"Test sent. It should pop up in a few seconds.":"Test didn't send: "+t);return}
+    if(a==="off"){const id=pGet("familyHubPush");try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}if(id&&S.push){const c=Object.assign({},S.push);delete c[id];S.push=c;save()}pSet("familyHubPush",null);pushMsg="Notifications are off on this phone.";render();return}
+  }catch(e){pmsg("Something went wrong: "+(e.message||e))}finally{pushBusy=false}}
 V.home=()=>{
   const h=new Date().getHours(),gr=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
   loadApple();const k=dk(today),ev=allEv().filter(e=>e.date===k),din=(S.plan[k]?.d||[])[0],tj=dayTotals(k)[S.people[0].id].v.p[0];
@@ -502,7 +532,7 @@ V.tasks=()=>(!taskPick.size&&S.people[0]&&!(edK||"").startsWith("task|")&&taskPi
   `<form class="add card" data-f="task"><h3 style="width:100%">Add a task or chore</h3><input id="tt" placeholder="What needs doing" required><div style="width:100%"><div class="sub" style="margin-bottom:6px">Who's doing it? Tap one or more.</div>${edK&&edK.startsWith("task|")?"":taskChips()}</div>${FL("Repeats",`<select id="tr">${REP.map(r=>`<option value="${r}">${r||"Doesn't repeat"}</option>`).join("")}</select>`)}${FL("Due date",`<input id="td" type="date">`)}<div style="width:100%" class="sub">Remind me (optional, shows in Reminders)</div>${FL("Reminder date",`<input id="trd" type="date">`)}${FL("Reminder time",`<input id="trt" type="time">`)}<button class="btn">Add</button></form>`;
 V.reminders=()=>{
   const L=allRem().filter(r=>remF==="all"||r.who.includes(remF));
-  let h=head("Reminders","One place for your reminders, task reminders and calendar alerts")+`<div class="soonbox">Pop-up alerts on your phone come in a later step. For now everything collects here.</div>`;
+  let h=head("Reminders","One place for your reminders, task reminders and calendar alerts")+``+pushCard()+``;
   h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="chip ${remF==="all"?"on":""}" style="--c:var(--green)" data-rf="all">Everyone</button>${S.people.map(p=>`<button class="chip ${remF===p.id?"on":""}" style="--c:${p.color}" data-rf="${p.id}">${esc(p.name)}</button>`).join("")}</div>`;
   const g={};L.forEach(r=>(g[r.date]=g[r.date]||[]).push(r));
   h+=Object.keys(g).length?Object.entries(g).map(([d,rs])=>`<div class="card"><h3 style="${pd(d)<today?"color:var(--tom)":""}">${pd(d)<today?"Overdue · ":""}${esc(dayLbl(d))}</h3>${rs.map(r=>{if(edK===r.key&&r.key.startsWith("rem|")){const o=S.reminders[+r.key.split("|")[1]];return`<form class="add item" data-f="edit"><input id="e-t" value="${esc(o.t)}" required>${FL("Date",`<input id="e-d" type="date" value="${esc(o.date)}">`)}${FL("Time (blank = anytime)",`<input id="e-tm" type="time" value="${esc(o.time||"")}">`)}${editBar}</form>`}return`<div class="item">${dots(r.who)}<span class="grow">${esc(r.t)}<br><span class="sub" style="font-size:13px">${esc(r.src)}</span></span><span class="tag">${esc(r.time?fmtT(r.time):"Anytime")}</span>${r.key.startsWith("rem|")?penBtn(r.key,"Edit reminder"):""}<button class="x" data-del="${r.key}" aria-label="Remove reminder">×</button></div>`}).join("")}</div>`).join(""):`<div class="card sub">Nothing coming up</div>`;
@@ -520,8 +550,9 @@ V.family=()=>head("Family","Each person gets their own colour, schedule, chores 
 function render(top,keep){const h=(location.hash||"#home").slice(1);if(!ready.meta||!ready.plan||!ready.rec)return;const m=h.match(/^recipe-(.+)$/);const y=window.scrollY;const vals={};if(keep)app.querySelectorAll("input[id],select[id],textarea[id]").forEach(e=>{if(e.type!=="file"&&e.type!=="checkbox")vals[e.id]=e.value});app.innerHTML=m?V.recipe(m[1]):(V[h]||V.home)();for(const id in vals){const el=document.getElementById(id);if(el&&el.type!=="file")el.value=vals[id]}window.scrollTo(0,top?0:y);app.querySelectorAll("img[data-phimg]").forEach(im=>getPhoto(im.dataset.phimg).then(d=>{if(/^data:image\//.test(d||""))im.src=d}).catch(()=>{}))}
 const go=v=>{if(location.hash==="#"+v)render();else location.hash=v};
 window.addEventListener("hashchange",()=>{schedMsg="";edK=null;qAdd=null;render(true)});
-app.addEventListener("click",e=>{const b=e.target.closest("[data-tp],[data-go],[data-day],[data-who],[data-soon],[data-reset],[data-del],[data-gtab],[data-evp],[data-cv],[data-cnav],[data-cal],[data-rf],[data-usegoal],[data-mp],[data-newrec],[data-editrec],[data-doimport],[data-copy],[data-rcf],[data-rcat],[data-scp],[data-edit],[data-qadd],[data-psave],[data-icref],[data-backup],[data-restore]");if(!b){if(pend){pend=null;render()}return}
+app.addEventListener("click",e=>{const b=e.target.closest("[data-push],[data-tp],[data-go],[data-day],[data-who],[data-soon],[data-reset],[data-del],[data-gtab],[data-evp],[data-cv],[data-cnav],[data-cal],[data-rf],[data-usegoal],[data-mp],[data-newrec],[data-editrec],[data-doimport],[data-copy],[data-rcf],[data-rcat],[data-scp],[data-edit],[data-qadd],[data-psave],[data-icref],[data-backup],[data-restore]");if(!b){if(pend){pend=null;render()}return}
   if(b.dataset.del){e.preventDefault();del(b.dataset.del);render();return}
+  if(b.dataset.push){e.preventDefault();pushAction(b.dataset.push);return}
   if(b.dataset.tp){const id=b.dataset.tp;taskPick.has(id)?taskPick.delete(id):taskPick.add(id);app.querySelectorAll("[data-tp]").forEach(c=>c.classList.toggle("on",taskPick.has(c.dataset.tp)));return}
   if(b.dataset.evp){const id=b.dataset.evp;if(id==="*"){const all=evPick.size===S.people.length;evPick.clear();if(!all)S.people.forEach(p=>evPick.add(p.id))}else evPick.has(id)?evPick.delete(id):evPick.add(id);app.querySelectorAll("[data-evp]").forEach(c=>c.classList.toggle("on",c.dataset.evp==="*"?evPick.size===S.people.length:evPick.has(c.dataset.evp)));return}
   if(b.dataset.mp){const[s,id]=b.dataset.mp.split("|"),st=mealPick[s];st.has(id)?st.delete(id):st.add(id);b.classList.toggle("on",st.has(id));return}
@@ -588,6 +619,7 @@ app.addEventListener("submit",e=>{e.preventDefault();const f=e.target.dataset,v=
     (async()=>{const rid=newId("r");try{const ph=await buildPhotos(rid);const r={id:rid,kind:"photo",n,book:(cb||bk)?(bk||"Cookbook"):"",page:pg,photos:ph.ids,thumb:ph.thumb,cats:c?[c]:[],url:safeUrl(u),ing:[],steps:[],nut:null,meta:""};R.push(r);await saveRecipe(r);phMsg="";go("recipe-"+rid)}catch(e){phMsg="Couldn't save the photos. "+(e.message||"");render()}})();return}
   else if(f.f==="keepdoc"){if(!impDoc)return;let html=cleanHTML(impDoc.html),note="";if(html.length>950000){html=html.replace(/<img[^>]*>/gi,"");note=" (pictures left out, the document was too large)"}if(html.length>950000){impMsg="That document is too large to keep whole. Try splitting it into recipes instead.";render();return}const r={id:newId("r"),kind:"doc",n:v("kd-n")||impDoc.name,html,cats:v("kd-c")?[v("kd-c")]:[],ing:[],steps:[],nut:null,meta:"Word document"+note};R.push(r);saveRecipe(r);impDoc=null;imp=[];go("recipe-"+r.id);return}
   else if(f.f==="switch"){if(!switchTo(v("sw"))){const m=document.getElementById("swmsg");if(m)m.textContent="That doesn't look like a family link. It should contain family= followed by a long code."}return}
+  else if(f.f==="helper"){let u=v("hp-u").trim().replace(/\/+$/,"");if(u&&!/^https:\/\//i.test(u))u="https://"+u;S.settings=Object.assign({},S.settings,{helper:u});pushMsg=u?"Helper saved.":"";save();render();return}
   else if(f.f==="ical"){S.settings=Object.assign({},S.settings,{ical:v("ic")});save();loadApple(true);render();return}
   else if(f.f==="edit"){const[a,b,c]=(edK||"").split("|");
     if(a==="task"){const x=S.tasks[+b];if(x){x.t=v("e-t");x.who=taskPick.size?[...taskPick]:tWho(x);x.rep=v("e-r");x.date=v("e-d");const rd=v("e-rd");x.rem=rd?{date:rd,time:v("e-rt")}:(v("e-rt")?{date:x.date||dk(today),time:v("e-rt")}:null)}taskPick.clear();if(S.people[0])taskPick.add(S.people[0].id)}
