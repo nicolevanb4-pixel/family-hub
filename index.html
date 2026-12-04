@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Family Hub</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Family Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f6f4a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a warm family tool
+   IDEA a kitchen command board: tiles you tap, each person in their own colour
+   PICTURE the home grid of big colour tiles, with today's card above it
+   COLOUR white ground, basil-green ink, tomato accent, one colour per person
+   TYPE Outfit + Inter
+   LAYOUT phone first: title, today card, 3x3 tiles; wider screens keep the same column centred */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1613);--ink:light-dark(#13261e,#e9f1ec);--soft:light-dark(#5b6d64,#9fb3a8);--line:light-dark(#e3e9e5,#25332c);--card:light-dark(#f4f7f5,#17211c);--green:light-dark(#1f6f4a,#5cc28f);--tom:light-dark(#e2492b,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.app{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(60px,env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:34px}h2{font-size:26px}h3{font-size:18px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.back{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer;flex:none}
+.sub{color:var(--soft);font-size:14px}
+.banner{font-size:13px;background:light-dark(#fff3d6,#2b2410);color:light-dark(#6b4e00,#f3d27a);border-radius:10px;padding:8px 12px;margin-bottom:16px}
+.today{background:var(--green);color:#fff;border-radius:20px;padding:18px;display:grid;gap:12px;margin:16px 0}
+.today .row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.today b{font-family:Outfit;font-size:20px}
+.today .k{font-size:13px;opacity:.85;width:92px;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{border:0;border-radius:20px;padding:14px 10px;min-height:112px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;cursor:pointer;color:#13261e;font:600 16px Outfit,sans-serif;text-align:left}
+.tile svg{width:34px;height:34px}
+.tile small{font:500 12px Inter;opacity:.75}
+.tile:active{transform:scale(.97)}
+.dots{display:inline-flex;gap:4px}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip{border:1.5px solid var(--c);border-radius:999px;padding:4px 10px;font-size:13px;background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
+.chip.on{background:var(--c);color:#fff}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.item{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item input[type=checkbox]{width:22px;height:22px;accent-color:var(--green);flex:none}
+.item .grow{flex:1}
+.done .grow{text-decoration:line-through;color:var(--soft)}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scroll-snap-type:x mandatory}
+.day{flex:none;width:56px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 0;text-align:center;cursor:pointer;scroll-snap-align:start}
+.day b{display:block;font:600 20px Outfit}.day.on{background:var(--green);color:#fff;border-color:var(--green)}
+.slot h3{display:flex;justify-content:space-between;gap:8px}
+.rname{font-weight:600;color:var(--ink);text-decoration:none}
+.macros{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.macros div{background:var(--bg);border-radius:10px;padding:6px;text-align:center;font-size:12px;color:var(--soft)}
+.macros b{display:block;font:600 17px Outfit;color:var(--ink);white-space:nowrap}
+.na{font-size:13px;color:var(--soft);font-style:italic;margin-top:6px}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:8px;margin-bottom:14px}
+.tot>div{border-radius:14px;padding:10px 12px;color:#fff}
+.tot>div>b{font:600 19px Outfit;display:block}
+.btn{border:0;border-radius:12px;background:var(--green);color:#fff;font:600 15px Inter;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.soon{opacity:.75}
+form.add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+form.add input,form.add select,textarea{flex:1 1 160px;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px}
+.ev{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ev time{font:600 15px Outfit;white-space:nowrap;color:var(--soft)}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--soft);white-space:nowrap}
+.note{border-radius:14px;padding:14px 44px 14px 14px;position:relative;color:#13261e;white-space:pre-wrap}
+ol,ul{padding-left:20px}
+.x{border:0;background:none;color:var(--soft);font-size:22px;line-height:1;width:44px;height:44px;cursor:pointer;flex:none;border-radius:10px}
+.x:hover{background:var(--line);color:var(--tom)}
+.x.confirm{width:auto;padding:0 10px;font:600 13px Inter;color:#fff;background:var(--tom)}
+.tabs{display:flex;gap:6px;background:var(--card);border-radius:12px;padding:4px;margin-bottom:12px}
+.tabs button{flex:1;border:0;border-radius:9px;padding:10px;font:600 15px Inter;background:none;color:var(--ink);cursor:pointer;min-height:44px}
+.tabs button.on{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.nrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-top:6px}
+.nrow b{font:600 15px Outfit;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.35);overflow:hidden;margin-top:2px}
+.bar i{display:block;height:100%;background:#fff;border-radius:3px}
+.lhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.goals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+.goals label{font-size:12px;color:var(--soft)}
+.goals input{width:100%;font:16px Inter;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mgrid .wd{font-size:12px;color:var(--soft);text-align:center}
+.mc{min-height:52px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font:600 15px Outfit}
+.mc .dot{width:7px;height:7px}.mc .dots{gap:2px;flex-wrap:wrap;justify-content:center}
+.mc.out{opacity:.4}.mc.now{border:2px solid var(--tom)}.mc.sel{background:var(--green);color:#fff;border-color:var(--green)}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.nav h3{flex:1;text-align:center}
+.runnote{margin-top:8px;font-size:13px;font-weight:600;color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent);border-radius:8px;padding:6px 10px}
+.soonbox{border:1.5px dashed var(--line);border-radius:14px;padding:12px;font-size:14px;color:var(--soft);margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="app" id="app"><p style="padding-top:40px">Loading your family hub…</p></div>
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const app=document.getElementById("app");
+let R=[];const NOREC={id:"",n:"(Recipe removed)",ing:[],steps:[],nut:null,meta:""};
+const RB=id=>R.find(r=>r.id===String(id))||NOREC;
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ICON={calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',meals:'<path d="M5 3v8a3 3 0 0 0 6 0V3M8 3v18M17 3c-2 2-3 5-3 8h3v10"/>',recipes:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>',groceries:'<path d="M3 4h3l2 11h11l2-8H7"/><circle cx="10" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',lists:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',tasks:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',reminders:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',notes:'<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h5"/>',family:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 20a4 4 0 0 1 8 0"/>'};
+const SECT=[["calendar","Calendar","#ffd7c9"],["meals","Meals","#cdeccf"],["recipes","Recipes","#ffe7a8"],["groceries","Groceries","#c9e3ff"],["lists","Lists","#e4d6ff"],["tasks","Tasks & chores","#ffd1e1"],["reminders","Reminders","#ffe1bf"],["notes","Notes","#d7efe9"],["family","Family","#e2e6ea"]];
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=new Date();today.setHours(0,0,0,0);
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const S={people:[],events:[],tasks:[],lists:[],reminders:[],notes:[],gdone:{},plan:{}};
+const META=["people","events","tasks","lists","reminders","notes","gdone"];
+const synced={},syncedPlan={};const ready={meta:false,plan:false,rec:false};let pendingRender=false;
+const showErr=e=>{console.error(e);const b=document.getElementById("syncerr");if(b){b.hidden=false;b.textContent="Couldn't save to the shared database. Check your connection; changes will retry when you're back online."}};
+let fam=new URLSearchParams(location.search).get("family");
+if(!fam||fam.length<20){fam=[...crypto.getRandomValues(new Uint8Array(15))].map(b=>b.toString(16).padStart(2,"0")).join("");const u=new URL(location.href);u.searchParams.set("family",fam);history.replaceState(null,"",u.toString())}
+firebase.initializeApp(window.FIREBASE_CONFIG);
+const db=firebase.firestore();
+try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+const FAM=db.collection("families").doc(fam);
+const clean=o=>JSON.parse(JSON.stringify(o));
+const save=()=>{
+  META.forEach(k=>{const j=JSON.stringify(S[k]);if(j!==synced[k]){synced[k]=j;FAM.collection("meta").doc(k).set({v:JSON.parse(j)}).catch(showErr)}});
+  Object.keys(S.plan).forEach(k=>{const j=JSON.stringify(S.plan[k]);if(j!==syncedPlan[k]){syncedPlan[k]=j;FAM.collection("plan").doc(k).set({v:JSON.parse(j)}).catch(showErr)}});
+};
+const saveRecipe=r=>{const{id,...rest}=r;return FAM.collection("recipes").doc(id).set(clean(rest)).catch(showErr)};
+const delRecipe=id=>FAM.collection("recipes").doc(id).delete().catch(showErr);
+const typing=()=>{const a=document.activeElement;return a&&app.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=="checkbox"&&a.type!=="file"};
+function kick(){if(!(ready.meta&&ready.plan&&ready.rec))return;if(typing()){pendingRender=true;return}pendingRender=false;render()}
+FAM.collection("meta").onSnapshot({includeMetadataChanges:true},snap=>{
+  snap.docChanges().forEach(c=>{const k=c.doc.id;if(!META.includes(k)||c.type==="removed")return;const v=c.doc.data().v;if(v==null)return;S[k]=v;synced[k]=JSON.stringify(v)});
+  if(!ready.meta){if(!snap.docs.some(d=>d.id==="people")){if(snap.metadata.fromCache)return;S.people=[{id:"j",name:"Jane",color:"#e4572e"},{id:"h",name:"Husband",color:"#2f6fde"},{id:"s",name:"Son",color:"#d99a00"}];save()}ready.meta=true;initMP()}
+  kick()},showErr);
+FAM.collection("plan").onSnapshot(snap=>{snap.docChanges().forEach(c=>{const k=c.doc.id;if(c.type==="removed"){delete S.plan[k];delete syncedPlan[k];return}const v=c.doc.data().v;S.plan[k]=v;syncedPlan[k]=JSON.stringify(v)});ready.plan=true;kick()},showErr);
+FAM.collection("recipes").onSnapshot(snap=>{R=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>a.n.localeCompare(b.n));ready.rec=true;kick()},showErr);
+function initMP(){mealPick={b:new Set(S.people.map(p=>p.id)),l:new Set(S.people.map(p=>p.id)),d:new Set(S.people.map(p=>p.id))}}
+const P=id=>S.people.find(p=>p.id===id)||{name:"?",color:"#999"};
+const dots=w=>`<span class="dots">${w.map(id=>`<span class="dot" style="background:${P(id).color}" title="${esc(P(id).name)}"></span>`).join("")}</span>`;
+let selDay=dk(today),gTab="recipe",pend=null,calView="week",calAnchor=new Date(today),calSel=dk(today),remF="all";const openSug=new Set();let mealPick;const evPick=new Set();
+const head=(t,s)=>`<div class="top"><button class="back" data-go="home" aria-label="Back to home">‹</button><div><h2>${t}</h2>${s?`<div class="sub">${s}</div>`:""}</div></div>`;
+function nutHTML(r){
+  const n=r.nut;if(!n)return`<div class="na">Nutrition not available for this recipe.</div>`;
+  const f=[["Calories",n.cal,""],["Protein",n.p,"g"],["Carbs",n.c,"g"],["Fat",n.f,"g"],["Fibre",n.fi,"g"]];
+  const miss=f.filter(x=>x[1]==null).length;
+  return`<div class="macros">${f.map(([l,v,u])=>`<div><b>${v==null?"–":(n.src&&l==="Protein"?"~":"")+v+u}</b>${l}</div>`).join("")}</div>${miss?`<div class="na">${miss===5?"Nutrition not available for this recipe.":(n.src?esc(n.src)+". ":"")+"Other values not available for this recipe."}</div>`:""}`;
+}
+function dayTotals(k){
+  const t={};S.people.forEach(p=>t[p.id]={n:0,miss:0,v:{cal:[0,0],p:[0,0],c:[0,0],fi:[0,0]}});
+  const d=S.plan[k]||{};["b","l","d"].forEach(s=>(d[s]||[]).forEach(m=>{const r=RB(m.r),nu=r&&r.nut;m.who.forEach(id=>{const x=t[id];if(!x)return;x.n++;let full=true;for(const q of ["cal","p","c","fi"]){if(nu&&nu[q]!=null){x.v[q][0]+=nu[q];x.v[q][1]++}else full=false}if(!full)x.miss++})}));
+  return t;
+}
+const UN={bag:"bag",bags:"bag",bunches:"bunch",pinch:"pinch",lb:"lb",lbs:"lb",pound:"lb",pounds:"lb",oz:"oz",cup:"cup",cups:"cup",tbsp:"tbsp",tablespoon:"tbsp",tablespoons:"tbsp",tsp:"tsp",teaspoon:"tsp",teaspoons:"tsp",can:"can",cans:"can",clove:"clove",cloves:"clove",g:"g",kg:"kg",ml:"ml",scoop:"scoop",scoops:"scoop",slice:"slice",slices:"slice",jar:"jar",jars:"jar",head:"head",heads:"head",bunch:"bunch",package:"package",packages:"package"};
+const PL={bag:"bags",bunch:"bunches",cup:"cups",can:"cans",clove:"cloves",scoop:"scoops",slice:"slices",jar:"jars",head:"heads",package:"packages",lb:"lbs"};
+const FR={"½":.5,"¼":.25,"¾":.75,"⅓":1/3,"⅔":2/3};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const fq=q=>{const w=Math.floor(q+1e-9),f=q-w,m=[[.25,"¼"],[.33,"⅓"],[.5,"½"],[.67,"⅔"],[.75,"¾"]].find(([v])=>Math.abs(f-v)<.04);return f<.04?String(w):m?(w?w:"")+m[1]:String(Math.round(q*100)/100)};
+function parseIng(s){
+  s=s.replace(/[½¼¾⅓⅔]/g,c=>" "+FR[c]).trim();let q=null,m;
+  if(m=s.match(/^(\d+)\s+(\d+)\/(\d+)/))q=+m[1]+m[2]/m[3];else if(m=s.match(/^(\d+)\/(\d+)/))q=m[1]/m[2];else if(m=s.match(/^(\d+(?:\.\d+)?)(?:\s+(0?\.\d+))?/))q=+m[1]+(m[2]?+m[2]:0);
+  let rest=m?s.slice(m[0].length).replace(/^\s*[–-]\s*\d+(\.\d+)?/,"").trim():s;
+  rest=rest.replace(/\([^)]*\)/g," ").trim();let u="";const w=(rest.split(/\s+/)[0]||"").toLowerCase().replace(/\.$/,"");
+  if(q!=null&&UN[w]){u=UN[w];rest=rest.slice(w.length).trim().replace(/^of\s+/i,"")}
+  let name=rest.split(",")[0].split(/\s+or\s+/)[0].replace(/\b(to taste|for serving|for topping|optional|diced|minced|chopped|sliced|shredded|grated|fresh|finely|roughly|thinly|large|medium|small|drained|rinsed|peeled|cubed|boneless|skinless)\b/gi," ").replace(/\s+(and|&)\s*$/i,"").replace(/\s+/g," ").trim().toLowerCase();
+  return{q,u,name};
+}
+function combine(rows){
+  const M=new Map();
+  rows.forEach(([line,from])=>line.split(/;\s*|,\s*(?=\d)/).forEach(part=>{const x=parseIng(part);if(!x.name)return;const key=x.name.replace(/(es|s)$/,"");let it=M.get(key);if(!it){it={key,name:x.name,a:{},from:new Set()};M.set(key,it)}it.from.add(from);if(x.q!=null)it.a[x.u]=(it.a[x.u]||0)+x.q}));
+  return[...M.values()].map(it=>{it.amt=Object.entries(it.a).map(([u,q])=>fq(q)+(u?" "+(q>1&&PL[u]?PL[u]:u):"")).join(" + ");return it}).sort((a,b)=>a.name.localeCompare(b.name));
+}
+const delBtn=(k,l,msg="Tap again to delete")=>`<button type="button" class="x ${pend===k?"confirm":""}" data-del="${k}" aria-label="${l}">${pend===k?msg:"×"}</button>`;
+function del(k){const[a,b,c]=k.split("|");
+  if(a==="rec"){if(pend!==k){pend=k;return}pend=null;R=R.filter(x=>x.id!==b);delRecipe(b);location.hash="recipes";return}
+  if(a==="list"||a==="ev"){if(pend!==k){pend=k;return}if(a==="list")S.lists.splice(+b,1);else S.events.splice(+b,1)}
+  else if(a==="meal")S.plan[selDay][b].splice(+c,1);
+  else if(a==="item")S.lists[b].items.splice(+c,1);
+  else if(a==="task")S.tasks.splice(+b,1);
+  else if(a==="done")S.tasks=S.tasks.filter(t=>!(t.who===b&&t.done));
+  else if(a==="rem")S.reminders.splice(+b,1);
+  else if(a==="trem")S.tasks[b].rem=null;
+  else if(a==="evalert")S.events[b].alert="";
+  else if(a==="note")S.notes.splice(+b,1);
+  pend=null;save();
+}
+const fmtT=t=>{if(!t)return"All day";const m=String(t).match(/^(\d{1,2}):(\d{2})$/);if(!m)return t;const h=+m[1];return`${h%12||12}:${m[2]} ${h<12?"AM":"PM"}`};
+const pd=s=>{const[y,m,d]=s.split("-").map(Number),x=new Date(2000,0,1);x.setFullYear(y,m-1,d);x.setHours(0,0,0,0);return x};
+const dtOf=(date,time)=>{const d=pd(date),m=String(time||"").match(/^(\d{1,2}):(\d{2})$/);if(m)d.setHours(+m[1],+m[2]);else d.setHours(9,0);return d};
+const dayLbl=s=>{const d=pd(s),n=Math.round((d-today)/864e5);return n===0?"Today":n===1?"Tomorrow":n===-1?"Yesterday":d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:d.getFullYear()!==today.getFullYear()?"numeric":undefined})};
+const ALERTS=[["","No alert"],["0","At start time"],["15","15 min before"],["60","1 hour before"],["1440","1 day before"]];
+const whoTxt=w=>w.length===S.people.length?"Everyone":w.map(id=>esc(P(id).name)).join(" + ");
+function allRem(){
+  const L=[];
+  S.reminders.forEach((r,i)=>L.push({t:r.t,who:[r.who],at:dtOf(r.date,r.time),date:r.date,time:r.time,src:"Reminder",key:"rem|"+i}));
+  S.tasks.forEach((t,i)=>{if(t.rem&&!t.done)L.push({t:t.t,who:[t.who],at:dtOf(t.rem.date,t.rem.time),date:t.rem.date,time:t.rem.time,src:"Task"+(t.date?" due "+dayLbl(t.date):""),key:"trem|"+i})});
+  S.events.forEach((e,i)=>{if(e.alert===""||e.alert==null)return;const st=dtOf(e.date,e.time);if(st<today)return;const at=new Date(st-e.alert*6e4);L.push({t:e.title,who:e.who,at,date:dk(at),time:`${pad(at.getHours())}:${pad(at.getMinutes())}`,src:`Calendar · ${dayLbl(e.date)} ${e.time?fmtT(e.time):"all day"}`,key:"evalert|"+i})});
+  return L.sort((a,b)=>a.at-b.at);
+}
+function suggest(p){
+  const b=p.body||{};const age=+b.age,met=b.units==="metric";
+  const kg=met?+b.wt:+b.wt*0.4536,cm=met?+b.hcm:((+b.hft||0)*12+(+b.hin||0))*2.54;
+  if(!b.sex||!age||!kg||!cm)return{msg:"Fill in sex, age, height and weight to see suggestions."};
+  if(age<18)return{msg:"These formulas are made for adults. For kids, ask your doctor or a dietitian what to aim for."};
+  const bmr=10*kg+6.25*cm-5*age+(b.sex==="m"?5:-161),act=+b.act||1.2,gf={lose:.85,keep:1,build:1.1}[b.goal||"keep"];
+  const cal=Math.round(bmr*act*gf/10)*10,pr=Math.round(kg*(b.goal==="keep"||!b.goal?1.6:2)),fi=Math.round(cal/1000*14),c=Math.max(0,Math.round((cal-4*pr-cal*.28)/4));
+  return{cal,p:pr,c,fi};
+}
+function sugHTML(p,i){const s=suggest(p);if(s.msg)return`<div class="sub">${s.msg}</div>`;
+  return`<div class="macros" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div><b>${s.cal}</b>Calories</div><div><b>${s.p}g</b>Protein</div><div><b>${s.c}g</b>Carbs</div><div><b>${s.fi}g</b>Fibre</div></div><button type="button" class="btn" style="margin-top:8px" data-usegoal="${i}">Use these as goals</button><div class="sub" style="font-size:13px;margin-top:6px">Estimates from the Mifflin-St Jeor formula. Protein at 1.6 to 2 g per kg of body weight, fibre at 14 g per 1,000 calories, about 28% of calories from fat and the rest from carbs. A dietitian can fine-tune these.</div>`}
+const V={};
+const JSZIP="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",MAMMOTH="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js";
+const loadJS=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("Couldn't load the import tool. Check your connection and try again."));document.head.appendChild(s)});
+let imp=[],impSrc="",impMsg="",draft=null;
+function parseNut(txt){txt=String(txt||"");const g=re=>{const m=txt.match(re);return m?Math.round(parseFloat(m[1])):null};
+  const n={cal:g(/calories?\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*k?cal(?:ories)?\b/i),p:g(/protein\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*protein/i),c:g(/carb(?:ohydrate)?s?\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*carb/i),f:g(/\bfat\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*fat/i),fi:g(/fib(?:er|re)\s*[:\-=]?\s*~?(\d+(?:\.\d+)?)/i)??g(/(\d+(?:\.\d+)?)\s*g\s*fib/i)};
+  return Object.values(n).some(x=>x!=null)?n:null}
+const H_ING=/^(ingredients?|what you(?:'|’)ll need|you(?:'|’)ll need)\s*:?\s*$/i,H_STEP=/^(instructions|directions|method|steps|preparation|how to make it)\s*:?\s*$/i,MET=/^(serves|servings|yield|makes|prep|cook|total|hands-on|time)\b/i,NUTL=/^(nutrition|calories|protein|carbs?|fat|fib(er|re)|macros)\b/i;
+const strip=l=>l.replace(/ /g," ").replace(/^[^\p{L}\p{N}½¼¾⅓⅔(]+/u,"").trim();
+function textToRecipes(raw){
+  const lines=raw.map(strip).filter(Boolean),ii=lines.map((l,i)=>H_ING.test(l)?i:-1).filter(i=>i>=0),out=[];
+  ii.forEach((at,k)=>{
+    let t=at-1;const meta=[];while(t>=0&&(MET.test(lines[t])||NUTL.test(lines[t]))){meta.unshift(lines[t]);t--}
+    const title=(t>=0?lines[t]:"Untitled recipe").replace(/^(day|recipe)\s*\d*\s*[:\-–]\s*/i,"").slice(0,120);
+    let end=lines.length;if(k<ii.length-1){end=ii[k+1]-1;while(end>at&&(MET.test(lines[end])||NUTL.test(lines[end])))end--}
+    const block=lines.slice(at+1,end),si=block.findIndex(l=>H_STEP.test(l));
+    let ing=si>=0?block.slice(0,si):block,steps=si>=0?block.slice(si+1):[];
+    if(k===ii.length-1){const cut=steps.findIndex(l=>l.split(/\s+/).length<=6&&!/[.!)]$/.test(l));if(cut>=0)steps=steps.slice(0,cut)}
+    const nl=[...meta,...block].filter(l=>NUTL.test(l));
+    out.push({n:title,meta:meta.filter(l=>!NUTL.test(l)).join(" | "),ing:ing.filter(l=>!NUTL.test(l)),steps:steps.filter(l=>!NUTL.test(l)).map(l=>l.replace(/^(step\s*)?\d+[.):]\s*/i,"")),nut:parseNut(nl.join(" "))});
+  });
+  return out;
+}
+const normName=s=>s.toLowerCase().replace(/^(day|recipe)\s*\d*\s*[:\-–]\s*/i,"").replace(/[^a-z0-9]+/g," ").trim();
+async function readDocx(file){
+  await loadJS(MAMMOTH);
+  const res=await mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()});
+  const doc=new DOMParser().parseFromString(res.value,"text/html");
+  const tabNut={};
+  doc.querySelectorAll("table").forEach(tb=>{const rows=[...tb.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()));if(rows.length<2)return;const h=rows[0];
+    const ni=h.findIndex(x=>/meal|recipe|name|dish/i.test(x)),col=re=>h.findIndex(x=>re.test(x));if(ni<0)return;
+    const cols={cal:col(/calor/i),p:col(/protein/i),c:col(/carb/i),f:col(/^fat|\bfat\b/i),fi:col(/fib/i)};
+    rows.slice(1).forEach(r=>{const n={};let any=false;for(const[k,ci]of Object.entries(cols)){const m=ci>=0&&(r[ci]||"").match(/(\d+(?:\.\d+)?)/);n[k]=m?Math.round(+m[1]):null;if(m)any=true}if(any)tabNut[normName(r[ni]||"")]=n})});
+  doc.querySelectorAll("table").forEach(t=>t.remove());
+  const lines=[...doc.body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li")].map(e=>e.textContent);
+  const rs=textToRecipes(lines);
+  rs.forEach(r=>{const tn=tabNut[normName(r.n)];if(!tn)return;r.nut=r.nut||{cal:null,p:null,c:null,f:null,fi:null};let used=false;for(const k in tn)if(r.nut[k]==null&&tn[k]!=null){r.nut[k]=tn[k];used=true}if(used)r.nut.src="Some values from the table in your document"});
+  return rs;
+}
+async function gunzipJSON(buf){try{const s=new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));return JSON.parse(await new Response(s).text())}catch(e){return JSON.parse(new TextDecoder().decode(buf))}}
+async function readPaprika(file){
+  const buf=await file.arrayBuffer();let items=[];
+  if(/\.paprikarecipe$/i.test(file.name))items=[await gunzipJSON(buf)];
+  else{await loadJS(JSZIP);const z=await JSZip.loadAsync(buf);for(const f of Object.values(z.files)){if(f.dir)continue;try{items.push(await gunzipJSON(await f.async("uint8array")))}catch(e){}}}
+  const L=s=>String(s||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  return items.filter(p=>p&&p.name).map(p=>({n:p.name,meta:[p.servings&&"Serves: "+p.servings,p.total_time&&"Total: "+p.total_time,p.source].filter(Boolean).join(" | "),ing:L(p.ingredients),steps:L(p.directions),nut:parseNut(p.nutritional_info),url:p.source_url||""}));
+}
+function pasteToRecipe(txt){
+  const raw=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^[#@]/.test(l)).map(l=>l.replace(/#[\w]+/g,"").trim()).filter(Boolean);
+  const nut=parseNut(txt);
+  if(raw.some(l=>H_ING.test(strip(l)))){const r=textToRecipes(raw)[0];if(r){const first=strip(raw[0]).slice(0,80);if(r.n.length>60||/^untitled/i.test(r.n))r.n=first;r.nut=r.nut||nut;return r}}
+  const Q=/^([-•*▢]|\d+(?:[\/.]\d+)?\s|[½¼¾⅓⅔]|(a|an|one|two|three|half)\s)/i,ing=[],steps=[];let title="";
+  raw.forEach((l,i)=>{const s=strip(l);if(!title&&i===0){title=s.slice(0,80);return}if(NUTL.test(s))return;if(/^\d+[.)]\s/.test(l.trim())||s.length>70)steps.push(s.replace(/^\d+[.)]\s*/,""));else if(Q.test(l.trim()))ing.push(s);});
+  return{n:title||"Pasted recipe",meta:"",ing,steps,nut};
+}
+async function handleFile(input){const f=input.files&&input.files[0];if(!f)return;impMsg="Reading "+f.name+"…";imp=[];location.hash="import";render(true);
+  try{imp=/\.docx$/i.test(f.name)?await readDocx(f):await readPaprika(f);impSrc=f.name;const have=new Set(R.map(r=>normName(r.n)));imp.forEach(r=>{r.dup=have.has(normName(r.n));r.pick=!r.dup});impMsg=imp.length?"":"No recipes found in "+f.name+". For Word documents, each recipe needs an \"Ingredients\" heading, and ideally an \"Instructions\" heading."}
+  catch(e){impMsg="Couldn't read "+f.name+". "+(e.message||"")}
+  input.value="";render(true)}
+V.import=()=>{const n=imp.filter(r=>r.pick).length;return`<div class="top"><button class="back" data-go="recipes" aria-label="Back to recipes">‹</button><div><h2>Import recipes</h2><div class="sub">${esc(impSrc)}</div></div></div>${impMsg?`<div class="card">${esc(impMsg)}</div>`:""}${imp.length?`<div class="card"><div class="sub" style="margin-bottom:6px">Found ${imp.length} recipe${imp.length>1?"s":""}. Untick any you don't want.</div>${imp.map((r,i)=>`<label class="item"><input type="checkbox" data-imp="${i}" ${r.pick?"checked":""}><span class="grow"><b style="font-weight:600">${esc(r.n)}</b><br><span class="sub" style="font-size:13px">${r.ing.length} ingredients · ${r.steps.length} steps · ${r.nut?"has nutrition":"no nutrition"}${r.dup?" · already in your recipes":""}</span></span></label>`).join("")}</div><button class="btn" data-doimport="1" ${n?"":"disabled"}>Add ${n} recipe${n===1?"":"s"}</button>`:""}`};
+V.paste=()=>`<div class="top"><button class="back" data-go="recipes" aria-label="Back to recipes">‹</button><div><h2>Paste a recipe</h2><div class="sub">From an Instagram caption, a website or a message</div></div></div><form class="card" data-f="paste" style="display:grid;gap:10px"><div class="sub">On Instagram, tap ⋯ on the post, or press and hold the caption, then copy it. Paste it below, and check the result on the next screen before saving.</div><textarea id="pt" rows="12" placeholder="Paste the recipe text here" required></textarea><input id="pu" placeholder="Link to the post (optional)" style="font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><button class="btn">Read recipe</button></form>`;
+
+V.home=()=>{
+  const h=new Date().getHours(),gr=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
+  const k=dk(today),ev=S.events.filter(e=>e.date===k),din=(S.plan[k]?.d||[])[0],tj=dayTotals(k)[S.people[0].id].v.p[0];
+  return`<div class="banner" id="syncerr" hidden></div>${S.people.length&&!S.events.length&&!R.length?`<div class="card"><b>Welcome!</b> Start by adding your family in <a href="#family">Family</a>, then import recipes in <a href="#recipes">Recipes</a>.</div>`:""}
+  <h1>${gr}, ${esc(S.people[0].name)}</h1><div class="sub">${today.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})}</div>
+  <div class="today">
+   <div class="row"><span class="k">Today</span><span>${ev.length?ev.map(e=>`${esc(e.time?fmtT(e.time):"")} ${esc(e.title)}`).join(" · "):"Nothing on the calendar"}</span></div>
+   <div class="row"><span class="k">Dinner</span><b>${din?esc(RB(din.r).n):"Not planned yet"}</b></div>
+   <div class="row"><span class="k">Your protein</span><b>${tj}g</b><span style="opacity:.85;font-size:13px">from today's planned meals</span></div>
+  </div>
+  <div class="tiles">${SECT.map(([id,l,c])=>`<button class="tile" style="background:${c}" data-go="${id}">${svg(id)}<span>${l}<br><small>${tileSub(id)}</small></span></button>`).join("")}</div>`;
+};
+function tileSub(id){const k=dk(today);return{calendar:`${S.events.filter(e=>e.date>=k).length} upcoming`,meals:"This week",recipes:`${R.length} saved`,groceries:"From meal plan",lists:`${S.lists.length} lists`,tasks:`${S.tasks.filter(t=>!t.done).length} to do`,reminders:`${allRem().filter(r=>r.at>=today).length} coming up`,notes:`${S.notes.length} notes`,family:`${S.people.length} people`}[id]}
+const evRow=e=>{const ix=S.events.indexOf(e);return`<div class="ev" style="grid-template-columns:auto 1fr auto;align-items:center"><time>${esc(fmtT(e.time))}</time><div>${esc(e.title)}<br><span class="sub" style="font-size:13px">${dots(e.who)} ${whoTxt(e.who)}${e.alert!==""&&e.alert!=null?" · Alert "+esc((ALERTS.find(a=>a[0]===String(e.alert))||["",""])[1].toLowerCase()):""}</span></div>${delBtn("ev|"+ix,"Delete event","Delete? Tap again")}</div>`};
+const dayCard=(k,lbl)=>{const ev=S.events.filter(e=>e.date===k);return`<div class="card"><h3>${lbl||dayLbl(k)}</h3>${ev.length?ev.map(evRow).join(""):`<div class="sub" style="padding-top:6px">Nothing planned</div>`}</div>`};
+V.calendar=()=>{
+  let h=head("Calendar","iCloud sync comes in a later step");
+  h+=`<div class="tabs"><button class="${calView==="week"?"on":""}" data-cv="week">Week</button><button class="${calView==="month"?"on":""}" data-cv="month">Month</button></div>`;
+  const a=calAnchor,lbl=calView==="month"?a.toLocaleDateString(undefined,{month:"long",year:"numeric"}):`${a.toLocaleDateString(undefined,{month:"short",day:"numeric"})} to ${addD(a,6).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}`;
+  h+=`<div class="nav"><button class="back" data-cnav="-1" aria-label="Previous">‹</button><h3>${lbl}</h3><button class="back" data-cnav="1" aria-label="Next">›</button></div><div class="nav"><button class="btn alt" data-cnav="0">Today</button><label class="sub" style="display:flex;gap:8px;align-items:center;flex:1">Go to date<input type="date" id="jump" value="${dk(calView==="month"?pd(calSel):a)}" style="flex:1;font:16px Inter;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px"></label><button type="button" class="btn alt" aria-label="Go to that date">Go</button></div>`;
+  if(calView==="week"){for(let i=0;i<7;i++)h+=dayCard(dk(addD(a,i)))}
+  else{const first=new Date(a.getFullYear(),a.getMonth(),1),start=addD(first,-first.getDay());
+    h+=`<div class="mgrid">${WD.map(w=>`<div class="wd">${w[0]}</div>`).join("")}${[...Array(Math.ceil((first.getDay()+new Date(a.getFullYear(),a.getMonth()+1,0).getDate())/7)*7)].map((_,i)=>{const d=addD(start,i),k=dk(d),ev=S.events.filter(e=>e.date===k),w=[...new Set(ev.flatMap(e=>e.who))];return`<button class="mc ${d.getMonth()!==a.getMonth()?"out":""} ${k===calSel?"sel":""} ${k===dk(today)?"now":""}" data-cal="${k}" aria-label="${d.toDateString()}, ${ev.length} events">${d.getDate()}${w.length?dots(w):""}</button>`}).join("")}</div><div style="height:12px"></div>`+dayCard(calSel)}
+  h+=`<div class="card"><h3>Search events</h3><form class="add" onsubmit="return false"><input id="evsearch" placeholder="e.g. dentist, hockey" autocomplete="off"></form><div id="evres"></div></div>`;
+  h+=`<div class="card"><h3>Add an event</h3><form class="add" data-f="ev"><input id="evt" placeholder="What" required><input id="evd" type="date" value="${calView==="month"?calSel:dk(today)}"><input id="evtm" type="time" aria-label="Time (leave blank for all day)"><select id="eva" aria-label="Alert">${ALERTS.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select><div style="width:100%"><div class="sub" style="margin-bottom:6px">Who's going? Tap everyone it's for.</div><div style="display:flex;gap:6px;flex-wrap:wrap">${S.people.map(p=>`<button type="button" class="chip ${evPick.has(p.id)?"on":""}" style="--c:${p.color}" data-evp="${p.id}">${esc(p.name)}</button>`).join("")}<button type="button" class="chip" style="--c:var(--green)" data-evp="*">Everyone</button></div></div><button class="btn">Add</button></form><div class="sub" style="font-size:13px;margin-top:6px">Events with an alert also show up in Reminders.</div></div>`;
+  return h;
+};
+V.meals=()=>{
+  let h=head("Meals","Tap a name to assign that meal to them.");
+  h+=`<div class="days">${[...Array(14)].map((_,i)=>{const d=addD(today,i),k=dk(d);return`<button class="day ${k===selDay?"on":""}" data-day="${k}">${WD[d.getDay()]}<b>${d.getDate()}</b></button>`}).join("")}</div>`;
+  const t=dayTotals(selDay);
+  h+=`<div class="tot">${S.people.map(p=>{const x=t[p.id],g=p.goals||{};const row=(q,l,u)=>{const[s,c]=x.v[q],goal=+g[q]||0;return`<div class="nrow"><span>${l}</span><b>${c?Math.round(s)+u:"–"}${goal?` / ${goal}${u}`:""}</b></div>${goal?`<div class="bar"><i style="width:${Math.min(100,c?s/goal*100:0)}%"></i></div>`:""}`};return`<div style="background:${p.color}"><b>${esc(p.name)}</b>${row("p","Protein","g")}${row("c","Carbs","g")}${row("fi","Fibre","g")}${row("cal","Calories","")}<div style="font-size:12px;margin-top:6px;opacity:.9">${x.miss?`${x.miss} of ${x.n} meals missing some info`:x.n?"All meals have full info":"No meals assigned"}${Object.values(g).some(Boolean)?"":" · Set goals in Family"}</div></div>`}).join("")}</div>`;
+  const d=S.plan[selDay]||(S.plan[selDay]={b:[],l:[],d:[]});
+  [["b","Breakfast"],["l","Lunch"],["d","Dinner"]].forEach(([s,l])=>{
+    h+=`<div class="card slot"><h3>${l}</h3>${(d[s]||[]).map((m,i)=>{const r=RB(m.r);return`<div class="item" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><a class="rname" href="#recipe-${r.id}">${m.label?esc(m.label)+": ":""}${esc(r.n)}</a><button type="button" class="x" data-del="meal|${s}|${i}" aria-label="Remove meal">×</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${S.people.map(p=>`<button class="chip ${m.who.includes(p.id)?"on":""}" style="--c:${p.color}" data-who="${s}|${i}|${p.id}">${esc(p.name)}</button>`).join("")}</div>${nutHTML(r)}${m.run?`<div class="runnote">Day ${m.run.i+1} of ${m.run.n} · planned for ${m.run.n} days in a row, ${esc(dayLbl(m.run.start))} to ${esc(dayLbl(dk(addD(pd(m.run.start),m.run.n-1))))}</div>`:""}</div>`}).join("")}
+    <form class="add" data-f="meal" data-s="${s}" style="border-top:1px solid var(--line);padding-top:10px"><div class="sub" style="width:100%">Add a ${l.toLowerCase()}</div>${R.length?"":`<div class="sub" style="width:100%">Add recipes first in <a href="#recipes">Recipes</a>.</div>`}<select id="pick-${s}" aria-label="Recipe">${R.map(r=>`<option value="${r.id}">${esc(r.n)}</option>`).join("")}</select><select id="rep-${s}" aria-label="How many days" style="flex:0 1 170px">${[1,2,3,4,5,6,7].map(n=>`<option value="${n}">${n===1?"Just this day":n+" days in a row"}</option>`).join("")}</select><div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">${S.people.map(p=>`<button type="button" class="chip ${mealPick[s].has(p.id)?"on":""}" style="--c:${p.color}" data-mp="${s}|${p.id}">${esc(p.name)}</button>`).join("")}</div><button class="btn alt">Add</button></form></div>`});
+  return h;
+};
+V.recipes=()=>head("Recipes",`${R.length} recipe${R.length===1?"":"s"}`)+
+  `<div class="card"><h3>Add recipes</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-newrec="1">Type it in</button><label class="btn alt" style="display:inline-flex;align-items:center">Word document<input type="file" id="f-docx" accept=".docx" hidden></label><label class="btn alt" style="display:inline-flex;align-items:center">From Paprika<input type="file" id="f-pap" accept=".paprikarecipes,.paprikarecipe" hidden></label><button class="btn alt" data-go="paste">Paste text or Instagram</button><button class="btn alt soon" data-soon="Blog links need a small free helper service, which comes next. For now, copy the recipe card from the blog and use Paste text.">Blog link</button><button class="btn alt soon" data-soon="Reading photos comes in step 3.">Photo</button></div><div class="sub" id="soon" style="margin-top:8px"></div><div class="sub" style="font-size:13px;margin-top:6px">From Paprika: in Paprika, select recipes, then Export, and save the .paprikarecipes file to your phone or computer.</div></div>`+
+  (R.length?`<form class="add" onsubmit="return false" style="margin-bottom:12px"><input id="rsearch" placeholder="Search recipes" autocomplete="off"></form>`:"")+
+  `<div class="grid2" id="rgrid">${R.length?R.map(r=>`<a class="card" data-rn="${esc(r.n.toLowerCase())}" href="#recipe-${esc(r.id)}" style="text-decoration:none;color:inherit;display:block"><h3>${esc(r.n)}</h3><div class="sub">${esc((r.meta||"").split("|").slice(0,2).join(" ·"))}</div>${nutHTML(r)}</a>`).join(""):`<div class="card sub">No recipes yet. Import your Word document or Paprika recipes above.</div>`}</div>`;
+V.recipe=id=>{const r=R.find(x=>x.id===id);if(!r)return V.recipes();return`<div class="top"><button class="back" data-go="recipes" aria-label="Back to recipes">‹</button><div style="flex:1"><h2>${esc(r.n)}</h2><div class="sub">${esc(r.meta||"")}${r.url&&/^https?:/.test(r.url)?` · <a href="${esc(r.url)}" target="_blank" rel="noopener">Original</a>`:""}</div></div></div><div style="display:flex;gap:8px;margin-bottom:12px;align-items:center"><button class="btn alt" data-editrec="${esc(r.id)}">Edit</button>${delBtn("rec|"+r.id,"Delete recipe","Delete recipe? Tap again")}</div><div class="card"><h3>Nutrition per serving</h3>${nutHTML(r)}</div><div class="grid2"><div class="card"><h3>Ingredients</h3><ul>${r.ing.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div><div class="card"><h3>Steps</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div></div>`};
+V.newrecipe=()=>{const d=draft||{},n=d.nut||{},fs='style="font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"';return`<div class="top"><button class="back" data-go="recipes" aria-label="Back">‹</button><h2>${d.id?"Edit recipe":d.n?"Check this recipe":"New recipe"}</h2></div><form class="card" data-f="recipe" style="display:grid;gap:10px">${d.n&&!d.id?`<div class="sub">Check everything looks right, fix anything that came through wrong, then save.</div>`:""}<input id="nr-n" placeholder="Recipe name" required value="${esc(d.n||"")}" ${fs}><input id="nr-meta" placeholder="Serves, time (optional)" value="${esc(d.meta||"")}" ${fs}><textarea id="nr-i" rows="7" placeholder="Ingredients, one per line">${esc((d.ing||[]).join("\n"))}</textarea><textarea id="nr-s" rows="6" placeholder="Steps, one per line">${esc((d.steps||[]).join("\n"))}</textarea><input id="nr-u" placeholder="Link to the original (optional)" value="${esc(d.url||"")}" ${fs}><div class="sub">Nutrition per serving (leave blank if you don't know it)</div><div class="macros">${[["cal","Calories"],["p","Protein g"],["c","Carbs g"],["f","Fat g"],["fi","Fibre g"]].map(([k,l],i)=>`<label style="font-size:12px;color:var(--soft)">${l}<input id="nr-m${i}" inputmode="numeric" value="${n[k]??""}" style="width:100%;font:16px Inter;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></label>`).join("")}</div><button class="btn">Save recipe</button></form>`};
+V.groceries=()=>{
+  const rows=[];const seen=new Set();
+  for(let i=0;i<7;i++){const d=S.plan[dk(addD(today,i))]||{};["b","l","d"].forEach(s=>(d[s]||[]).forEach(m=>{if(m.label||seen.has(m.r))return;seen.add(m.r);const rr=RB(m.r);rr.ing.forEach(x=>rows.push([x,rr.n]))}))}
+  const tabs=`<div class="tabs"><button class="${gTab==="recipe"?"on":""}" data-gtab="recipe">By recipe</button><button class="${gTab==="all"?"on":""}" data-gtab="all">Combined list</button></div>`;
+  if(gTab==="all"){const M=combine(rows);return head("Groceries","Everything added up for the week")+tabs+`<div class="card">${M.map(it=>{const k="c|"+it.key;return`<label class="item ${S.gdone[k]?"done":""}"><input type="checkbox" data-g="${esc(k)}" ${S.gdone[k]?"checked":""}><span class="grow"><b style="font-weight:600">${esc(cap(it.name))}</b>${it.amt?` <span style="white-space:nowrap">${esc(it.amt)}</span>`:""}<br><span class="sub" style="font-size:13px">${it.from.size>1?`In ${it.from.size} recipes: `:""}${esc([...it.from].join(", "))}</span></span></label>`}).join("")}</div><div class="sub">Amounts with matching units are added together. Things like spices may already be in your cupboard.</div>`}
+  return head("Groceries","Built from this week's meal plan")+tabs+`<div class="soonbox">Snap your fridge to cross off what you already have. Coming in step 3.</div><div class="card">${rows.map(([x,f],i)=>{const k=x+"|"+f;return`<label class="item ${S.gdone[k]?"done":""}"><input type="checkbox" data-g="${esc(k)}" ${S.gdone[k]?"checked":""}><span class="grow">${esc(x)}<br><span class="sub" style="font-size:13px">${esc(f)}</span></span></label>`}).join("")}</div>`;
+};
+V.lists=()=>head("Shared lists","You and your husband can both add to these")+S.lists.map((l,li)=>`<div class="card"><div class="lhead"><h3>${esc(l.name)}</h3>${delBtn("list|"+li,"Delete list")}</div>${l.items.map((it,ii)=>`<label class="item ${it.done?"done":""}"><input type="checkbox" data-li="${li}|${ii}" ${it.done?"checked":""}><span class="grow">${esc(it.t)}</span><button type="button" class="x" data-del="item|${li}|${ii}" aria-label="Delete item">×</button></label>`).join("")}<form class="add" data-f="li" data-l="${li}"><input id="li-${li}" placeholder="Add item" required><button class="btn alt">Add</button></form></div>`).join("")+`<form class="add card" data-f="list"><input id="nl" placeholder="New list name" required><button class="btn">Create list</button></form>`;
+const REP=["","Daily","Weekdays","Weekly","Monthly"];
+V.tasks=()=>head("Tasks & chores")+S.people.map(p=>{const ts=S.tasks.map((t,i)=>[t,i]).filter(([t])=>t.who===p.id);return`<div class="card"><h3><span class="dot" style="background:${p.color}"></span> ${esc(p.name)}</h3>${ts.length?ts.map(([t,i])=>{const od=t.date&&!t.done&&pd(t.date)<today;return`<label class="item ${t.done?"done":""}"><input type="checkbox" data-t="${i}" ${t.done?"checked":""}><span class="grow">${esc(t.t)}<span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${t.rep?`<span class="tag">${esc(t.rep)}</span>`:""}${t.date?`<span class="tag" style="${od?"color:#fff;background:var(--tom)":""}">${od?"Overdue · ":"Due "}${esc(dayLbl(t.date))}</span>`:""}${t.rem?`<span class="tag">Reminder ${esc(dayLbl(t.rem.date))} ${esc(t.rem.time?fmtT(t.rem.time):"")}</span>`:""}</span></span><button type="button" class="x" data-del="task|${i}" aria-label="Delete task">×</button></label>`}).join(""):`<div class="sub">Nothing assigned</div>`}${ts.some(([t])=>t.done)?`<button class="btn alt" style="margin-top:8px" data-del="done|${p.id}">Clear crossed-off</button>`:""}</div>`}).join("")+
+  `<form class="add card" data-f="task"><h3 style="width:100%">Add a task or chore</h3><input id="tt" placeholder="What needs doing" required><select id="tw" aria-label="Who">${S.people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select><label class="sub" style="flex:1 1 140px">Repeats<select id="tr" style="width:100%">${REP.map(r=>`<option value="${r}">${r||"Doesn't repeat"}</option>`).join("")}</select></label><label class="sub" style="flex:1 1 140px">Due date<input id="td" type="date" style="width:100%"></label><div style="width:100%" class="sub">Remind me (optional, shows in Reminders)</div><input id="trd" type="date" aria-label="Reminder date"><input id="trt" type="time" aria-label="Reminder time"><button class="btn">Add</button></form>`;
+V.reminders=()=>{
+  const L=allRem().filter(r=>remF==="all"||r.who.includes(remF));
+  let h=head("Reminders","One place for your reminders, task reminders and calendar alerts")+`<div class="soonbox">Pop-up alerts on your phone come in step 4. For now everything collects here.</div>`;
+  h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="chip ${remF==="all"?"on":""}" style="--c:var(--green)" data-rf="all">Everyone</button>${S.people.map(p=>`<button class="chip ${remF===p.id?"on":""}" style="--c:${p.color}" data-rf="${p.id}">${esc(p.name)}</button>`).join("")}</div>`;
+  const g={};L.forEach(r=>(g[r.date]=g[r.date]||[]).push(r));
+  h+=Object.keys(g).length?Object.entries(g).map(([d,rs])=>`<div class="card"><h3 style="${pd(d)<today?"color:var(--tom)":""}">${pd(d)<today?"Overdue · ":""}${esc(dayLbl(d))}</h3>${rs.map(r=>`<div class="item">${dots(r.who)}<span class="grow">${esc(r.t)}<br><span class="sub" style="font-size:13px">${esc(r.src)}</span></span><span class="tag">${esc(r.time?fmtT(r.time):"Anytime")}</span><button class="x" data-del="${r.key}" aria-label="Remove reminder">×</button></div>`).join("")}</div>`).join(""):`<div class="card sub">Nothing coming up</div>`;
+  h+=`<form class="add card" data-f="rem"><h3 style="width:100%">Add a reminder</h3><input id="rt" placeholder="Remind me to…" required><select id="rp" aria-label="For">${S.people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select><input id="rd" type="date" value="${dk(today)}" aria-label="Date"><input id="rtm" type="time" aria-label="Time"><button class="btn">Add</button></form>`;
+  return h;
+};
+V.notes=()=>head("Notes")+`<div class="grid2">${S.notes.map((n,i)=>`<div class="note" style="background:${n.c}">${esc(n.t)}<button class="x" style="position:absolute;top:2px;right:2px;color:#13261e" data-del="note|${i}" aria-label="Delete note">×</button></div>`).join("")}</div><form class="card" data-f="note" style="margin-top:12px;display:grid;gap:8px"><textarea id="nt" rows="3" placeholder="Write a note" required></textarea><button class="btn">Add note</button></form>`;
+const fin='style="width:100%;font:16px Inter;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px"';
+V.family=()=>head("Family","Each person gets their own colour, schedule, chores and goals")+S.people.map((p,i)=>{const b=p.body||{},met=b.units==="metric",bf=(f,l,extra="")=>`<label>${l}<input inputmode="decimal" data-body="${i}|${f}" value="${esc(b[f]||"")}" ${fin} ${extra}></label>`,sel=(f,l,opts)=>`<label>${l}<select data-body="${i}|${f}" ${fin}>${opts.map(([v,t])=>`<option value="${v}" ${String(b[f]||"")===v?"selected":""}>${t}</option>`).join("")}</select></label>`;
+  return`<div class="card"><div style="display:flex;gap:12px;align-items:center"><input type="color" value="${p.color}" data-pc="${i}" aria-label="Colour" style="width:44px;height:44px;border:0;background:none"><input value="${esc(p.name)}" data-pn="${i}" aria-label="Name" style="flex:1;font:600 18px Outfit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></div>
+  <div class="sub" style="margin:12px 0 6px">Daily goals (optional)</div><div class="goals">${[["cal","Calories"],["p","Protein g"],["c","Carbs g"],["fi","Fibre g"]].map(([q,l])=>`<label>${l}<input inputmode="numeric" data-goal="${i}|${q}" value="${esc((p.goals||{})[q]||"")}"></label>`).join("")}</div>
+  <details style="margin-top:12px" ${openSug.has(i)?"open":""} data-sug="${i}"><summary style="cursor:pointer;font-weight:600;min-height:32px">Suggest targets for ${esc(p.name)}</summary>
+   <div class="goals" style="grid-template-columns:repeat(auto-fit,minmax(8em,1fr));margin-top:8px">${sel("sex","Sex",[["","Choose"],["f","Female"],["m","Male"]])}${bf("age","Age")}${sel("units","Units",[["","lb, ft/in"],["metric","kg, cm"]])}${met?bf("hcm","Height cm"):bf("hft","Height ft")+bf("hin","Height in")}${bf("wt",met?"Weight kg":"Weight lb")}${sel("act","Activity",[["1.2","Mostly sitting"],["1.375","Exercise 1–3 days a week"],["1.55","Exercise 3–5 days a week"],["1.725","Exercise 6–7 days a week"]])}${sel("goal","Goal",[["keep","Maintain weight"],["lose","Lose fat"],["build","Build muscle"]])}</div>
+   <div id="sug-${i}" style="margin-top:10px">${sugHTML(p,i)}</div></details></div>`}).join("")+`<form class="add card" data-f="person"><input id="np" placeholder="Add a person" required><button class="btn">Add</button></form><div class="card"><h3>Share with your husband</h3><div class="sub" style="margin:4px 0 8px">Send him this link. He opens it in Safari and adds it to his home screen. Anyone with the link can see and change your hub, so only share it with family.</div><input readonly id="shlink" value="${esc(location.href.split("#")[0])}" style="width:100%;font:14px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="btn" data-copy="1">Copy link</button><span class="sub" id="copied"></span></div></div>`;
+function render(top){const h=(location.hash||"#home").slice(1);if(!ready.meta||!ready.plan||!ready.rec)return;const m=h.match(/^recipe-(.+)$/);const y=window.scrollY;app.innerHTML=m?V.recipe(m[1]):(V[h]||V.home)();window.scrollTo(0,top?0:y)}
+const go=v=>{if(location.hash==="#"+v)render();else location.hash=v};
+window.addEventListener("hashchange",()=>render(true));
+app.addEventListener("click",e=>{const b=e.target.closest("[data-go],[data-day],[data-who],[data-soon],[data-reset],[data-del],[data-gtab],[data-evp],[data-cv],[data-cnav],[data-cal],[data-rf],[data-usegoal],[data-mp],[data-newrec],[data-editrec],[data-doimport],[data-copy]");if(!b){if(pend){pend=null;render()}return}
+  if(b.dataset.del){e.preventDefault();del(b.dataset.del);render();return}
+  if(b.dataset.evp){const id=b.dataset.evp;if(id==="*"){const all=evPick.size===S.people.length;evPick.clear();if(!all)S.people.forEach(p=>evPick.add(p.id))}else evPick.has(id)?evPick.delete(id):evPick.add(id);app.querySelectorAll("[data-evp]").forEach(c=>c.classList.toggle("on",c.dataset.evp==="*"?evPick.size===S.people.length:evPick.has(c.dataset.evp)));return}
+  if(b.dataset.mp){const[s,id]=b.dataset.mp.split("|"),st=mealPick[s];st.has(id)?st.delete(id):st.add(id);b.classList.toggle("on",st.has(id));return}
+  if(b.dataset.newrec){draft=null;go("newrecipe");return}
+  if(b.dataset.editrec){const r=R.find(x=>x.id===b.dataset.editrec);draft=r?clean(r):null;go("newrecipe");return}
+  if(b.dataset.doimport){const sel=imp.filter(r=>r.pick);sel.forEach(r=>{const{dup,pick,...rest}=r;const x=Object.assign({id:newId("r")},rest);R.push(x);saveRecipe(x)});R.sort((a,c)=>a.n.localeCompare(c.n));imp=[];impMsg="";go("recipes");return}
+  if(b.dataset.copy){const el=document.getElementById("shlink");const done=m=>{const c=document.getElementById("copied");if(c)c.textContent=m};(navigator.clipboard?navigator.clipboard.writeText(el.value):Promise.reject()).then(()=>done("Copied. Text it to your husband.")).catch(()=>{el.select();done("Press and hold the link to copy it.")});return}
+  if(b.dataset.gtab){gTab=b.dataset.gtab;render();return}
+  if(b.dataset.cv){calView=b.dataset.cv;if(calView==="month"){calAnchor=new Date(pd(calSel).getFullYear(),pd(calSel).getMonth(),1)}else calAnchor=pd(calSel);pend=null;render();return}
+  if(b.dataset.cnav){const n=+b.dataset.cnav;if(!n){calSel=dk(today);calAnchor=calView==="month"?new Date(today.getFullYear(),today.getMonth(),1):new Date(today)}else if(calView==="month"){calAnchor=new Date(calAnchor.getFullYear(),calAnchor.getMonth()+n,1);calSel=dk(calAnchor)}else{calAnchor=addD(calAnchor,7*n);calSel=dk(calAnchor)}pend=null;render();return}
+  if(b.dataset.cal){calSel=b.dataset.cal;pend=null;render();return}
+  if(b.dataset.rf){remF=b.dataset.rf;render();return}
+  if(b.dataset.usegoal){const p=S.people[+b.dataset.usegoal],s=suggest(p);if(!s.msg){p.goals={cal:String(s.cal),p:String(s.p),c:String(s.c),fi:String(s.fi)};save();render()}return}
+  if(pend)pend=null;
+  if(b.dataset.go){e.preventDefault();go(b.dataset.go)}
+  else if(b.dataset.day){selDay=b.dataset.day;render()}
+  else if(b.dataset.who){const[s,i,p]=b.dataset.who.split("|");const m=S.plan[selDay][s][+i];m.who=m.who.includes(p)?m.who.filter(x=>x!==p):[...m.who,p];save();render()}
+  else if(b.dataset.soon){document.getElementById("soon").textContent=b.dataset.soon}
+  });
+app.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+  if(t.id==="f-docx"||t.id==="f-pap"){handleFile(t);return}
+  if(d.imp!==undefined){imp[+d.imp].pick=t.checked;render();return}
+  if(d.g!==undefined){S.gdone[d.g]=t.checked}else if(d.li){const[a,b]=d.li.split("|");S.lists[a].items[b].done=t.checked}else if(d.t){S.tasks[d.t].done=t.checked}else if(d.pc){S.people[d.pc].color=t.value}else if(d.pn){S.people[d.pn].name=t.value.trim()||S.people[d.pn].name;save();return}else if(d.body){if(t.tagName==="INPUT")return;const[i,f]=d.body.split("|"),p=S.people[i];(p.body=p.body||{})[f]=t.value.trim();save();if(f==="units")render();else{const el=document.getElementById("sug-"+i);if(el)el.innerHTML=sugHTML(p,+i)}return}else if(t.id==="jump"){return}else if(d.goal){const[i,q]=d.goal.split("|");const g=S.people[i].goals=S.people[i].goals||{};g[q]=t.value.replace(/[^\d.]/g,"");save();return}else return;save();render()});
+function jumpTo(el){const v=el.value;if(!v)return;const y=+v.split("-")[0];if(y<1970||y>2100||v===calSel)return;calSel=v;const d=pd(v);calAnchor=calView==="month"?new Date(d.getFullYear(),d.getMonth(),1):d;render()}
+app.addEventListener("focusout",e=>{if(e.target.id==="jump")jumpTo(e.target);setTimeout(()=>{if(pendingRender&&!typing())kick()},0)});
+app.addEventListener("keydown",e=>{if(e.target.id==="jump"&&e.key==="Enter"){e.preventDefault();e.target.blur()}});
+app.addEventListener("toggle",e=>{const i=e.target.dataset&&e.target.dataset.sug;if(i!==undefined)e.target.open?openSug.add(+i):openSug.delete(+i)},true);
+app.addEventListener("input",e=>{const bd=e.target.dataset.body;if(bd&&e.target.tagName==="INPUT"){const[i,f]=bd.split("|"),p=S.people[i];(p.body=p.body||{})[f]=e.target.value.trim();save();const el=document.getElementById("sug-"+i);if(el)el.innerHTML=sugHTML(p,+i);return}if(e.target.id==="rsearch"){const q=e.target.value.trim().toLowerCase();document.querySelectorAll("#rgrid [data-rn]").forEach(c=>c.hidden=!!q&&!c.dataset.rn.includes(q));return}if(e.target.id!=="evsearch")return;const q=e.target.value.trim().toLowerCase(),out=document.getElementById("evres");if(!q){out.innerHTML="";return}const m=S.events.filter(x=>x.title.toLowerCase().includes(q));out.innerHTML=m.length?m.map(x=>`<div class="ev" style="grid-template-columns:auto 1fr"><time>${esc(dayLbl(x.date))}</time><div>${esc(x.title)} <span class="sub" style="font-size:13px">${esc(fmtT(x.time))} · ${whoTxt(x.who)}</span></div></div>`).join(""):`<div class="sub" style="padding-top:8px">No events match</div>`});
+app.addEventListener("submit",e=>{e.preventDefault();const f=e.target.dataset,v=id=>(document.getElementById(id)||{}).value?.trim()||"";
+  if(f.f==="ev"){const who=evPick.size?[...evPick]:S.people.map(p=>p.id);S.events.push({date:v("evd")||dk(today),time:v("evtm"),title:v("evt"),who,alert:v("eva")});S.events.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);evPick.clear()}
+  else if(f.f==="meal"){if(!v("pick-"+f.s))return;const n=+v("rep-"+f.s)||1,who=mealPick[f.s].size?[...mealPick[f.s]]:S.people.map(p=>p.id);const rid=Date.now();for(let i=0;i<n;i++){const k=dk(addD(pd(selDay),i));const d=S.plan[k]||(S.plan[k]={b:[],l:[],d:[]});(d[f.s]=d[f.s]||[]).push({r:v("pick-"+f.s),who:who.slice(),run:n>1?{id:rid,n,i,start:selDay}:null})}}
+  else if(f.f==="li"){S.lists[f.l].items.push({t:v("li-"+f.l),done:false})}
+  else if(f.f==="list"){S.lists.push({name:v("nl"),items:[]})}
+  else if(f.f==="task"){const rd=v("trd")||(v("trt")?(v("td")||dk(today)):"");S.tasks.push({t:v("tt"),who:v("tw"),rep:v("tr"),date:v("td"),rem:rd?{date:rd,time:v("trt")}:null,done:false})}
+  else if(f.f==="rem"){S.reminders.push({t:v("rt"),who:v("rp"),date:v("rd")||dk(today),time:v("rtm")})}
+  else if(f.f==="note"){const c=["#ffe7a8","#cdeccf","#ffd7c9","#c9e3ff"];S.notes.push({t:v("nt"),c:c[S.notes.length%4]})}
+  else if(f.f==="person"){const c=["#8e44ad","#16a085","#c0392b","#2c3e50"];S.people.push({id:"p"+Date.now(),name:v("np"),color:c[S.people.length%4]})}
+  else if(f.f==="recipe"){const m=[0,1,2,3,4].map(i=>v("nr-m"+i)).map(x=>x===""||isNaN(+x)?null:+x),old=draft&&draft.id?R.find(x=>x.id===draft.id):null;const r={id:old?old.id:newId("r"),n:v("nr-n"),meta:v("nr-meta"),url:v("nr-u"),ing:v("nr-i").split("\n").map(s=>s.trim()).filter(Boolean),steps:v("nr-s").split("\n").map(s=>s.trim()).filter(Boolean),nut:m.every(x=>x==null)?null:{cal:m[0],p:m[1],c:m[2],f:m[3],fi:m[4]}};if(old&&old.nut&&old.nut.src&&r.nut&&JSON.stringify([old.nut.cal,old.nut.p,old.nut.c,old.nut.f,old.nut.fi])===JSON.stringify(m))r.nut.src=old.nut.src;const i=R.findIndex(x=>x.id===r.id);if(i>=0)R[i]=r;else R.push(r);draft=null;saveRecipe(r);go("recipe-"+r.id);return}
+  else if(f.f==="paste"){draft=pasteToRecipe(document.getElementById("pt").value);draft.url=v("pu");go("newrecipe");return}
+  save();render()});
+}
+</script>
+</body>
+</html>
